@@ -3,8 +3,8 @@ name: CD
 # GitHub Actions → Docker → GHCR → update Helm values → Argo CD syncs Kubernetes
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [ main ]
+    tags: [ "v*" ]
   workflow_dispatch:
     inputs:
       image_tag:
@@ -25,7 +25,8 @@ jobs:
   release:
     name: Build · Scan · Push · GitOps
     runs-on: ubuntu-latest
-    if: ${{ !contains(github.event.head_commit.message, 'chore(cd): bump') }}
+    if:
+      ${{ !contains(github.event.head_commit.message, 'chore(cd): bump') }}
     permissions:
       contents: write
       packages: write
