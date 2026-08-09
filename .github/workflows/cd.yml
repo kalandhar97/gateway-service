@@ -26,8 +26,7 @@ jobs:
   release:
     name: Build · Scan · Push · GitOps
     runs-on: ubuntu-latest
-    if:
-      ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, 'chore(cd): bump') }}
+    if: "${{ github.event_name != 'push' || !contains(github.event.head_commit.message, 'chore(cd): bump') }}"
     permissions:
       contents: write
       packages: write
