@@ -1,5 +1,5 @@
 name: Observability stack
-
+run-name: Observability Stack
 # Optional workflow to validate observability compose configs on PRs that touch them.
 on:
   pull_request:

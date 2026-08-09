@@ -1,4 +1,5 @@
 name: CD
+run-name: Continous Deployment
 
 # GitHub Actions → Docker → GHCR → update Helm values → Argo CD syncs Kubernetes
 on:
@@ -26,7 +27,7 @@ jobs:
     name: Build · Scan · Push · GitOps
     runs-on: ubuntu-latest
     if:
-      ${{ !contains(github.event.head_commit.message, 'chore(cd): bump') }}
+      ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, 'chore(cd): bump') }}
     permissions:
       contents: write
       packages: write
