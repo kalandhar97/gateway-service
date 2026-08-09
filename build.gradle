@@ -2,6 +2,9 @@ plugins {
     id 'org.springframework.boot' version '3.3.2'
     id 'io.spring.dependency-management' version '1.1.6'
     id 'java'
+    id 'jacoco'
+    id 'org.sonarqube' version '5.1.0.4882'
+    id 'org.owasp.dependencycheck' version '10.0.4'
 }
 
 group = 'com.paymentprocessor'
@@ -42,6 +45,8 @@ dependencies {
 
     // --- Redis-backed rate limiting (reactive) ---
     implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
+    // Required when spring.data.redis.lettuce.pool.enabled=true
+    implementation 'org.apache.commons:commons-pool2'
 
     // --- Resilience: circuit breakers, timeouts, fallbacks ---
     implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-reactor-resilience4j'
@@ -63,4 +68,41 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}
+
+jacoco {
+    toolVersion = '0.8.12'
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+sonar {
+    properties {
+        property 'sonar.projectKey', 'paymentprocessor_gateway-service'
+        property 'sonar.projectName', 'gateway-service'
+        property 'sonar.java.coveragePlugin', 'jacoco'
+        property 'sonar.coverage.jacoco.xmlReportPaths',
+                "${layout.buildDirectory.get()}/reports/jacoco/test/jacocoTestReport.xml"
+        property 'sonar.exclusions', '**/generated/**'
+    }
+}
+
+dependencyCheck {
+    formats = ['HTML', 'JSON']
+    failBuildOnCVSS = 8.0
+    analyzers {
+        assemblyEnabled = false
+        nodeAuditEnabled = false
+        nodeEnabled = false
+    }
+    nvd {
+        apiKey = System.getenv('NVD_API_KEY') ?: ''
+    }
 }

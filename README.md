@@ -1,3 +1,8 @@
+# Before starting app run below cmd and Start Docker Engine
+```text
+docker run -d --name redis -p 6379:6379 redis:7
+```
+
 # gateway-service
 
 **Store:** none durable (Redis for rate limits, JWKS cache, routing state)

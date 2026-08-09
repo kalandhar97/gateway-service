@@ -1,0 +1,12 @@
+apiVersion: v2
+name: gateway-service
+description: Payment Processor API Gateway (Spring Cloud Gateway)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - gateway
+  - payment-processor
+  - spring-cloud
+maintainers:
+  - name: payment-processor

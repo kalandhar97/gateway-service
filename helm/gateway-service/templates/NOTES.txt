@@ -1,0 +1,9 @@
+1. Install chart:
+   helm upgrade --install gateway-service . -n payment-processor --create-namespace
+
+2. Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+
+3. Argo CD Application: k8s/argocd/gateway-service-application.yaml
+
+4. Metrics: prometheus.io annotations scrape /actuator/prometheus
+5. Traces: OTEL_EXPORTER_OTLP_ENDPOINT from platform-config

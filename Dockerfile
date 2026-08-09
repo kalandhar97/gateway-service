@@ -1,20 +1,19 @@
-# Build from repository root:
-#   docker build -f gateway-service/Dockerfile -t gateway-service:local .
+# Build from this service directory:
+#   docker build -t ghcr.io/<org>/gateway-service:local .
 #
-# Shared alternative:
-#   docker build -f docker/Dockerfile.service --build-arg SERVICE_NAME=gateway-service --build-arg SERVICE_PORT=8443 -t gateway-service:local .
+# Shared monorepo alternative (from PaymentProcessorApp root):
+#   docker build -f docker/Dockerfile.service \
+#     --build-arg SERVICE_NAME=gateway-service --build-arg SERVICE_PORT=8443 \
+#     -t gateway-service:local .
 
 FROM eclipse-temurin:21-jdk-jammy AS build
 WORKDIR /workspace
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
-COPY gateway-service authentication-service user-service merchant-service tokenization-service \
-     limit-service authorization-service payment-service fraud-service clearing-service \
-     dispute-service settlement-service ledger-service reconciliation-service notification-service \
-     audit-service reporting-service configuration-repo ./
+COPY src ./src
 RUN chmod +x gradlew \
-    && ./gradlew --no-daemon :gateway-service:bootJar -x test \
-    && cp $(ls gateway-service/build/libs/*.jar | head -n 1) /workspace/app.jar
+    && ./gradlew --no-daemon bootJar -x test \
+    && cp $(ls build/libs/*.jar | grep -v plain | head -n 1) /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
@@ -25,11 +24,13 @@ RUN apt-get update \
 COPY --from=build /workspace/app.jar /app/app.jar
 ENV SPRING_PROFILES_ACTIVE=prod \
     SERVER_PORT=8443 \
-    JAVA_OPTS="-XX:MaxRAMPercentage=75.0" \
+    JAVA_OPTS="-XX:MaxRAMPercentage=75.0 -XX:+UseG1GC" \
     OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces \
     TRACING_SAMPLING_PROBABILITY=0.1
 EXPOSE 8443
 USER app
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD curl -fkS https://127.0.0.1:8443/actuator/health/liveness || curl -fsS http://127.0.0.1:8443/actuator/health/liveness || exit 1
+  CMD curl -fkS https://127.0.0.1:8443/actuator/health/liveness \
+    || curl -fsS http://127.0.0.1:8443/actuator/health/liveness \
+    || exit 1
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
