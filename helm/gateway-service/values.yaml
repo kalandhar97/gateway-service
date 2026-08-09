@@ -1,8 +1,8 @@
 replicaCount: 2
 
 image:
-  repository: ghcr.io/paymentprocessor/gateway-service
-  tag: "1.0.0"
+  repository: ghcr.io/kalandhar97/gateway-service
+  tag: "sha-0cc71c0"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
