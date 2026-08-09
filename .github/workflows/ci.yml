@@ -75,14 +75,17 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
         run: |
           if [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_HOST_URL" ]; then
             echo "SONAR_TOKEN / SONAR_HOST_URL not set — skipping SonarQube analysis."
             exit 0
           fi
+          ORG="${SONAR_ORGANIZATION:-paymentprocessor}"
           ./gradlew --no-daemon sonar \
             -Dsonar.host.url="$SONAR_HOST_URL" \
-            -Dsonar.token="$SONAR_TOKEN"
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.organization="$ORG"
 
   dependency-scan:
     name: OWASP Dependency-Check
@@ -143,7 +146,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: gateway-service:ci
           format: sarif
@@ -161,7 +164,7 @@ jobs:
 
       - name: Trivy table report
         if: always()
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: gateway-service:ci
           format: table
