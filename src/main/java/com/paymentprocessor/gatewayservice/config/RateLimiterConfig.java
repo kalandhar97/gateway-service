@@ -7,6 +7,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.util.StringUtils;
 
+import com.paymentprocessor.gatewayservice.util.ClientIpResolver;
+
 import reactor.core.publisher.Mono;
 
 /**
@@ -35,17 +37,7 @@ public class RateLimiterConfig {
                     .map(ctx -> ctx.getAuthentication())
                     .filter(Authentication::isAuthenticated)
                     .map(auth -> "sub:" + auth.getName())
-                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + clientIp(exchange)));
+                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + ClientIpResolver.resolve(exchange)));
         };
-    }
-
-    private String clientIp(org.springframework.web.server.ServerWebExchange exchange) {
-        String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (StringUtils.hasText(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
-        return exchange.getRequest().getRemoteAddress() != null
-                ? exchange.getRequest().getRemoteAddress().getAddress().getHostAddress()
-                : "unknown";
     }
 }

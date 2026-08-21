@@ -12,21 +12,22 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.paymentprocessor.gatewayservice.audit.AuditEvent;
-import com.paymentprocessor.gatewayservice.audit.AuditPublisher;
+import com.paymentprocessor.gatewayservice.audit.AuditEventPublisher;
+import com.paymentprocessor.gatewayservice.util.ClientIpResolver;
 
 import reactor.core.publisher.Mono;
 
 /**
  * Records an audit event for every request once the response has been produced.
  * Wraps the routing filter so it observes the final status code and total latency,
- * then hands the event to {@link AuditPublisher} for asynchronous delivery.
+ * then hands the event to {@link AuditEventPublisher} for asynchronous delivery.
  */
 @Component
 public class AuditFilter implements GlobalFilter, Ordered {
 
-    private final AuditPublisher publisher;
+    private final AuditEventPublisher publisher;
 
-    public AuditFilter(AuditPublisher publisher) {
+    public AuditFilter(AuditEventPublisher publisher) {
         this.publisher = publisher;
     }
 
@@ -54,22 +55,12 @@ public class AuditFilter implements GlobalFilter, Ordered {
                 route != null ? route.getId() : "unmatched",
                 principal,
                 request.getHeaders().getFirst(HeaderEnrichmentFilter.MERCHANT_ID_HEADER),
-                clientIp(exchange),
+                ClientIpResolver.resolve(exchange),
                 status,
                 durationMs,
                 Instant.now().toString());
 
         publisher.publish(event);
-    }
-
-    private String clientIp(ServerWebExchange exchange) {
-        String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return exchange.getRequest().getRemoteAddress() != null
-                ? exchange.getRequest().getRemoteAddress().getAddress().getHostAddress()
-                : "unknown";
     }
 
     @Override

@@ -13,26 +13,26 @@ import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
 /**
- * Ships audit events to the audit-service without blocking the request. Delivery is
- * best-effort: a failure is logged but never propagated to the client, because the
- * gateway must keep serving traffic even if auditing is degraded.
+ * Ships audit events to the audit-service over HTTP without blocking the request.
+ * Delivery is best-effort: a failure is logged but never propagated to the client,
+ * because the gateway must keep serving traffic even if auditing is degraded.
  */
 @Component
-public class AuditPublisher {
+public class WebClientAuditEventPublisher implements AuditEventPublisher {
 
-    private static final Logger log = LoggerFactory.getLogger(AuditPublisher.class);
+    private static final Logger log = LoggerFactory.getLogger(WebClientAuditEventPublisher.class);
 
     private final GatewayProperties.Audit config;
     private final WebClient webClient;
 
-    public AuditPublisher(GatewayProperties properties, WebClient.Builder webClientBuilder) {
+    public WebClientAuditEventPublisher(GatewayProperties properties, WebClient.Builder webClientBuilder) {
         this.config = properties.getAudit();
         this.webClient = webClientBuilder
                 .baseUrl(config.getUri())
                 .build();
     }
 
-    /** Fire-and-forget publish; returns immediately. */
+    @Override
     public void publish(AuditEvent event) {
         if (!config.isEnabled()) {
             return;

@@ -1,6 +1,6 @@
 package com.paymentprocessor.gatewayservice.error;
 
-import java.util.HashMap;
+import java.time.Instant;
 import java.util.Map;
 
 import org.springframework.boot.autoconfigure.web.WebProperties;
@@ -17,6 +17,8 @@ import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.RouterFunctions;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
+
+import com.paymentprocessor.gatewayservice.filter.CorrelationIdFilter;
 
 import reactor.core.publisher.Mono;
 
@@ -52,17 +54,28 @@ public class GlobalErrorWebExceptionHandler extends AbstractErrorWebExceptionHan
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("error", status.getReasonPhrase().toLowerCase().replace(' ', '_'));
-        body.put("message", attrs.getOrDefault("message", "Unexpected error"));
-        body.put("status", status.value());
-        body.put("path", attrs.get("path"));
-        body.put("timestamp", attrs.get("timestamp"));
-        String correlationId = request.headers().firstHeader("X-Correlation-Id");
-        body.put("correlationId", correlationId != null ? correlationId : "");
+        ApiErrorResponse body = new ApiErrorResponse(
+                status.getReasonPhrase().toLowerCase().replace(' ', '_'),
+                String.valueOf(attrs.getOrDefault("message", "Unexpected error")),
+                status.value(),
+                String.valueOf(attrs.getOrDefault("path", request.path())),
+                String.valueOf(attrs.getOrDefault("timestamp", Instant.now().toString())),
+                correlationId(request));
 
         return ServerResponse.status(status)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body);
+    }
+
+    /** {@link ServerRequest#attributes()} is backed by the underlying exchange's attribute
+     * map, so this reflects the id assigned by {@link CorrelationIdFilter} even though this
+     * handler only has a {@link ServerRequest}, not the raw exchange. */
+    private String correlationId(ServerRequest request) {
+        return request.attribute(CorrelationIdFilter.CORRELATION_ID_ATTR)
+                .map(String::valueOf)
+                .orElseGet(() -> {
+                    String header = request.headers().firstHeader(CorrelationIdFilter.CORRELATION_ID_HEADER);
+                    return header != null ? header : "";
+                });
     }
 }

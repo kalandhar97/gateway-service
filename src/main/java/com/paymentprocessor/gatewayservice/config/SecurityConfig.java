@@ -1,15 +1,12 @@
 package com.paymentprocessor.gatewayservice.config;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
@@ -21,13 +18,12 @@ import org.springframework.security.oauth2.server.resource.authentication.Reacti
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
-import org.springframework.web.server.ServerWebExchange;
 
+import com.paymentprocessor.gatewayservice.error.ErrorResponseWriter;
 import com.paymentprocessor.gatewayservice.security.ApiKeyAuthenticationConverter;
 import com.paymentprocessor.gatewayservice.security.ApiKeyAuthenticationManager;
 
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 /**
  * Reactive security for the gateway. Every request must present either a valid
@@ -39,9 +35,11 @@ import reactor.core.publisher.Mono;
 public class SecurityConfig {
 
     private final GatewayProperties properties;
+    private final ErrorResponseWriter errorResponseWriter;
 
-    public SecurityConfig(GatewayProperties properties) {
+    public SecurityConfig(GatewayProperties properties, ErrorResponseWriter errorResponseWriter) {
         this.properties = properties;
+        this.errorResponseWriter = errorResponseWriter;
     }
 
     @Bean
@@ -65,10 +63,10 @@ public class SecurityConfig {
             .addFilterAt(apiKeyAuthenticationFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((exchange, denied) ->
-                        writeError(exchange, HttpStatus.UNAUTHORIZED, "authentication_required",
+                        errorResponseWriter.write(exchange, HttpStatus.UNAUTHORIZED, "authentication_required",
                                 "A valid JWT or API key is required."))
                 .accessDeniedHandler((exchange, denied) ->
-                        writeError(exchange, HttpStatus.FORBIDDEN, "access_denied",
+                        errorResponseWriter.write(exchange, HttpStatus.FORBIDDEN, "access_denied",
                                 "You do not have access to this resource.")));
 
         return http.build();
@@ -110,19 +108,5 @@ public class SecurityConfig {
             }
         }
         return authorities;
-    }
-
-    /** Consistent JSON error envelope for auth failures. */
-    private Mono<Void> writeError(ServerWebExchange exchange, HttpStatus status,
-            String error, String message) {
-        exchange.getResponse().setStatusCode(status);
-        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String correlationId = exchange.getRequest().getHeaders().getFirst("X-Correlation-Id");
-        String body = "{\"error\":\"" + error + "\",\"message\":\"" + message
-                + "\",\"status\":" + status.value()
-                + ",\"correlationId\":\"" + (correlationId == null ? "" : correlationId) + "\"}";
-        DataBuffer buffer = exchange.getResponse().bufferFactory()
-                .wrap(body.getBytes(StandardCharsets.UTF_8));
-        return exchange.getResponse().writeWith(Mono.just(buffer));
     }
 }

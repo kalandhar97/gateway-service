@@ -1,5 +1,6 @@
 package com.paymentprocessor.gatewayservice.filter;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -9,13 +10,11 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 
-import com.paymentprocessor.gatewayservice.security.ApiKeyAuthenticationToken;
+import com.paymentprocessor.gatewayservice.security.MerchantIdExtractor;
 
 import reactor.core.publisher.Mono;
 
@@ -31,6 +30,12 @@ public class HeaderEnrichmentFilter implements GlobalFilter, Ordered {
     public static final String USER_ID_HEADER = "X-User-Id";
     public static final String USER_ROLES_HEADER = "X-User-Roles";
     public static final String MERCHANT_ID_HEADER = "X-Merchant-Id";
+
+    private final List<MerchantIdExtractor> merchantIdExtractors;
+
+    public HeaderEnrichmentFilter(List<MerchantIdExtractor> merchantIdExtractors) {
+        this.merchantIdExtractors = merchantIdExtractors;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -63,15 +68,11 @@ public class HeaderEnrichmentFilter implements GlobalFilter, Ordered {
     }
 
     private String resolveMerchantId(Authentication auth) {
-        if (auth instanceof JwtAuthenticationToken jwtAuth) {
-            Jwt jwt = jwtAuth.getToken();
-            Object claim = jwt.getClaims().get("merchant_id");
-            return claim != null ? String.valueOf(claim) : null;
-        }
-        if (auth instanceof ApiKeyAuthenticationToken apiKeyAuth) {
-            return apiKeyAuth.getMerchantId();
-        }
-        return null;
+        return merchantIdExtractors.stream()
+                .filter(extractor -> extractor.supports(auth))
+                .findFirst()
+                .map(extractor -> extractor.extract(auth))
+                .orElse(null);
     }
 
     @Override
